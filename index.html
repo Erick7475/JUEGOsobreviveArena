@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Neon Arena</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root{
+  --bg:#050510;
+  --arena:#0b0f2a;
+  --neon:#4fd1c5;
+  --enemy:#ff4d6d;
+  --bot:#7f9cf5;
+  --text:#eaeaf0;
+}
+
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:Segoe UI, Arial, sans-serif;
+}
+
+body{
+  background:radial-gradient(circle at top,#0c123f,var(--bg));
+  color:var(--text);
+  text-align:center;
+}
+
+h1{
+  margin:15px;
+  color:var(--neon);
+  letter-spacing:2px;
+}
+
+#ui{
+  display:flex;
+  justify-content:space-around;
+  margin-bottom:10px;
+}
+
+.stat{
+  background:#0f1538;
+  padding:10px 15px;
+  border-radius:10px;
+}
+
+/* Arena */
+#arena{
+  width:320px;
+  height:420px;
+  margin:10px auto;
+  background:var(--arena);
+  border-radius:20px;
+  position:relative;
+  overflow:hidden;
+}
+
+/* Entities */
+.player,.enemy,.bot,.orb{
+  position:absolute;
+  border-radius:50%;
+}
+
+.player{width:18px;height:18px;background:var(--neon);}
+.enemy{width:16px;height:16px;background:var(--enemy);}
+.bot{width:14px;height:14px;background:var(--bot);}
+.orb{width:10px;height:10px;background:#ffe066;}
+
+/* Overlays */
+.overlay{
+  position:absolute;
+  inset:0;
+  background:rgba(5,5,20,.95);
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  z-index:10;
+  padding:20px;
+}
+
+/* Intro popup */
+#intro{
+  text-align:left;
+}
+
+#intro h2{
+  color:var(--neon);
+  margin-bottom:10px;
+  text-align:center;
+}
+
+#intro p{
+  font-size:14px;
+  margin:6px 0;
+  line-height:1.4;
+}
+
+button{
+  margin-top:15px;
+  padding:12px 25px;
+  border:none;
+  border-radius:30px;
+  font-weight:bold;
+  background:linear-gradient(135deg,var(--neon),#7f9cf5);
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<h1> SOBREVIVE ARENA BY ERICK</h1>
+
+<div id="ui">
+  <div class="stat">Puntaje: <span id="score">0</span></div>
+  <div class="stat">Nivel: <span id="level">1</span></div>
+  <div class="stat">Combo: <span id="combo">0</span></div>
+</div>
+
+<div id="arena">
+
+  <!-- INTRO -->
+  <div id="intro" class="overlay">
+    <h2>Bienvenido a Neon Arena by ERICK</h2>
+    <p><strong>Objetivo:</strong> Sobrevive el mayor tiempo posible y consigue el puntaje más alto.</p>
+    <p><strong>Movimiento:</strong> Mueve el mouse dentro de la arena.</p>
+    <p><strong>Orbes:</strong> Recoge los orbes amarillos para ganar puntos.</p>
+    <p><strong>Enemigos:</strong> Los enemigos rojos te persiguen — evítalos.</p>
+    <p><strong>Niveles:</strong> A mayor nivel, más enemigos aparecerán.</p>
+    <p><strong>Combo:</strong> Recoge orbes sin morir para multiplicar el puntaje.</p>
+    <button onclick="closeIntro()">Entendido</button>
+  </div>
+
+  <div id="start" class="overlay" style="display:none">
+    <h2>Sobrevive en la Arena</h2>
+    <button onclick="startGame()">Iniciar</button>
+  </div>
+
+  <div id="gameover" class="overlay" style="display:none">
+    <h2>Juego Terminado</h2>
+    <p id="finalScore"></p>
+    <button onclick="startGame()">Reintentar</button>
+    <div id="board"></div>
+  </div>
+</div>
+
+<script>
+/* DOM */
+const arena = document.getElementById("arena");
+const scoreEl = document.getElementById("score");
+const levelEl = document.getElementById("level");
+const comboEl = document.getElementById("combo");
+const intro = document.getElementById("intro");
+const startScreen = document.getElementById("start");
+const gameoverScreen = document.getElementById("gameover");
+const finalScore = document.getElementById("finalScore");
+const board = document.getElementById("board");
+
+/* State */
+let player = null;
+let enemies = [];
+let orbs = [];
+let score = 0;
+let level = 1;
+let combo = 0;
+let speed = 1;
+let loop = null;
+
+/* Helpers */
+function rand(max){ return Math.random() * max; }
+function collide(a,b){
+  return Math.hypot(a.x-b.x,a.y-b.y) < a.r + b.r;
+}
+function create(cls){
+  let el=document.createElement("div");
+  el.className=cls;
+  arena.appendChild(el);
+  return el;
+}
+
+/* Intro */
+function closeIntro(){
+  intro.style.display="none";
+  startScreen.style.display="flex";
+}
+
+/* Start Game */
+function startGame(){
+  [...enemies,...orbs].forEach(o=>o.el.remove());
+  if(player) player.el.remove();
+
+  enemies=[]; orbs=[];
+  score=0; level=1; combo=0; speed=1;
+  updateUI();
+
+  player={x:160,y:210,r:9,el:create("player")};
+  spawn();
+
+  startScreen.style.display="none";
+  gameoverScreen.style.display="none";
+
+  clearInterval(loop);
+  loop=setInterval(update,20);
+}
+
+/* Spawn */
+function spawn(){
+  for(let i=0;i<level;i++){
+    enemies.push({x:rand(300),y:rand(400),r:8,el:create("enemy")});
+  }
+  orbs.push({x:rand(300),y:rand(400),r:5,el:create("orb")});
+}
+
+/* Movement */
+document.addEventListener("mousemove",e=>{
+  if(!player) return;
+  let r=arena.getBoundingClientRect();
+  player.x=Math.max(0,Math.min(300,e.clientX-r.left));
+  player.y=Math.max(0,Math.min(400,e.clientY-r.top));
+});
+
+/* Game Loop */
+function update(){
+  enemies.forEach(e=>{
+    e.x+=Math.sign(player.x-e.x)*speed;
+    e.y+=Math.sign(player.y-e.y)*speed;
+    draw(e);
+    if(collide(player,e)) endGame();
+  });
+
+  orbs.forEach(o=>{
+    draw(o);
+    if(collide(player,o)){
+      score+=10*++combo;
+      o.el.remove();
+      orbs=[];
+      if(score%100===0){
+        level++; speed+=0.3; spawn();
+      }else spawn();
+      updateUI();
+    }
+  });
+
+  draw(player);
+}
+
+/* Draw */
+function draw(o){
+  o.el.style.left=o.x+"px";
+  o.el.style.top=o.y+"px";
+}
+
+/* UI */
+function updateUI(){
+  scoreEl.textContent=score;
+  levelEl.textContent=level;
+  comboEl.textContent=combo;
+}
+
+/* Game Over */
+function endGame(){
+  clearInterval(loop);
+  saveScore(score);
+  finalScore.textContent="Puntaje: "+score;
+  showBoard();
+  gameoverScreen.style.display="flex";
+}
+
+/* Leaderboard */
+function saveScore(s){
+  let b=JSON.parse(localStorage.getItem("arenaBoard")||"[]");
+  b.push(s); b.sort((a,b)=>b-a);
+  localStorage.setItem("arenaBoard",JSON.stringify(b.slice(0,5)));
+}
+function showBoard(){
+  let b=JSON.parse(localStorage.getItem("arenaBoard")||"[]");
+  board.innerHTML="<h3>Tabla de Puntuaciones</h3>"+b.map((s,i)=>`${i+1}. ${s}`).join("<br>");
+}
+</script>
+
+</body>
+</html>
